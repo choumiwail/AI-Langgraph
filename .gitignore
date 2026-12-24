@@ -70,6 +70,7 @@ htmlcov/
 *.log
 logs/
 *.tmp
+AUDIT.md
 
 # ==========================================
 # Jupyter Notebook
@@ -82,5 +83,3 @@ logs/
 Thumbs.db
 Desktop.ini
 .DS_Store
-
-.langgraph_api/
