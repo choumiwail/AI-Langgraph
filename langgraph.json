@@ -1,5 +1,5 @@
 {
-  "dependencies": ["langchain_openai", "./"],
+  "dependencies": ["./"],
   "graphs": {
     "rag_agent": "./graph.py:graph"
   },

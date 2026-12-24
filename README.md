@@ -22,13 +22,15 @@ Créez ou complétez le fichier `.env` à la racine du projet. Remplacez la vale
 
 ```dotenv
 OPENAI_API_KEY=votre_cle_openai
+OPENAI_CHAT_MODEL=gpt-6-astra
+OPENAI_EMBEDDING_MODEL=text-embedding-ada-002
 ```
 
-Le fichier `.env` est ignoré par Git. Dans `graph.py`, `load_dotenv(override=True)` donne priorité à ses valeurs sur celles du terminal.
+Le fichier `.env` est ignoré par Git. Le script et le notebook conservent les valeurs déjà définies dans le terminal. Ne versionnez aucune clé.
 
-Le code utilise `gpt-6-astra` pour la conversation et `text-embedding-ada-002` pour la recherche. Vérifiez que votre compte a accès aux deux modèles ou adaptez les paramètres `model` dans [graph.py](graph.py). Le modèle de conversation doit prendre en charge les appels d’outils.
+Le code utilise `gpt-6-astra` pour la conversation et `text-embedding-ada-002` pour la recherche. Vérifiez que votre compte a accès aux deux modèles ou modifiez les deux variables de modèle facultatives et redémarrez le processus. Le modèle de conversation doit prendre en charge les appels d’outils et `reasoning_effort="low"`.
 
-> Dès le chargement du graphe, les textes du profil sont transmis à OpenAI pour calculer leurs représentations vectorielles. Chaque redémarrage peut donc entraîner des frais, même avant la première question. Utilisez des données de démonstration.
+> Au premier appel de `kb_search` dans chaque processus, les textes du profil sont transmis à OpenAI pour calculer leurs représentations vectorielles. Les recherches suivantes réutilisent cet index et transmettent la requête au modèle d’embeddings. Le modèle conversationnel reçoit les messages et les résultats des outils, y compris les adresses éventuelles. Utilisez des données de démonstration.
 
 ### 3. Exécuter l’exemple en console
 
@@ -36,7 +38,7 @@ Le code utilise `gpt-6-astra` pour la conversation et `text-embedding-ada-002` p
 uv run python graph.py
 ```
 
-Le script demande le salaire de Said et affiche la dernière réponse de l’agent. Pour essayer une autre question, modifiez le contenu de `HumanMessage` dans le bloc `if __name__ == "__main__"`.
+Le script demande le salaire de Said et affiche la dernière réponse de l’agent. Pour essayer une autre question, modifiez le message de `main` dans [le module console](src/ai_langgraph/__init__.py). La commande `uv run ai-langgraph` lance le même exemple.
 
 ### 4. Tester une conversation dans LangSmith Studio
 
@@ -52,7 +54,7 @@ Dans le détail de l’exécution, vérifiez que l’agent a consulté le profil
 
 ## Fonctionnement de l’agent
 
-Au démarrage, `Chroma.from_texts` indexe les passages de la liste `texts` dans la collection en mémoire `Agentic_AI`. Lors d’une question, l’agent peut récupérer les passages pertinents et s’en servir pour rédiger sa réponse. Cette technique s’appelle la génération augmentée par récupération (RAG).
+À la première recherche, `Chroma.from_texts` indexe les passages de la liste `PROFILE` dans la collection en mémoire `Agentic_AI`. Lors d’une question, l’agent peut récupérer les passages pertinents et s’en servir pour rédiger sa réponse. Cette technique s’appelle la génération augmentée par récupération (RAG).
 
 | Outil | Entrée | Résultat |
 | --- | --- | --- |
@@ -66,7 +68,7 @@ La base contient **un seul profil**. L’outil salarial accepte n’importe quel
 
 ## Traçage LangSmith
 
-Pour enregistrer les traces dans LangSmith, complétez le fichier `.env` avec les paramètres de votre espace de travail.
+Les traces peuvent contenir les conversations et les données du profil. Pour enregistrer les traces dans LangSmith, complétez le fichier `.env` avec les paramètres de votre espace de travail.
 
 ```dotenv
 LANGSMITH_TRACING=true
@@ -89,7 +91,18 @@ Si votre espace est hébergé sur `eu.smith.langchain.com`, ajoutez `LANGSMITH_E
 
 | Fichier | Rôle |
 | --- | --- |
-| [graph.py](graph.py) | Profil, index Chroma, outils, consignes de l’agent et exemple en console |
+| [graph.py](graph.py) | Point d’entrée Studio et console |
+| [agent.py](src/ai_langgraph/agent.py) | Profil, index Chroma, outils, consignes et construction du graphe |
 | [langgraph.json](langgraph.json) | Expose la variable `graph` de `graph.py` sous le nom `rag_agent` et charge `.env` |
 | [langgraph.ipynb](langgraph.ipynb) | Exercices interactifs de construction de graphes avec `StateGraph` |
 | [pyproject.toml](pyproject.toml) et [uv.lock](uv.lock) | Dépendances du projet et versions résolues |
+
+## Vérification hors ligne après installation
+
+```powershell
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked python -m unittest discover -v
+```
+
+Les tests utilisent des vecteurs locaux et des réponses simulées. Pour vérifier la pertinence des résultats avec les modèles OpenAI, exécutez le scénario décrit dans la section sur LangSmith Studio.
